@@ -1,0 +1,114 @@
+# Build the package and publish it to npm, on a `v*` tag. The tag is pushed by
+# the monorepo's typescript-sdk-publish workflow, which mirrors the source here
+# first; nothing else creates one.
+#
+# npm trusts this workflow by repository, file name and environment (trusted
+# publishing), so no token is stored anywhere. Renaming this file or the `npm`
+# environment breaks the publish until npm's publisher is changed too. The
+# repository is public, so npm records where each version was built.
+name: publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 26
+
+      - name: Check the tag is the package's version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          if [ "v${version}" != "$TAG" ]; then
+            echo "tag ${TAG} does not match the package version ${version}" >&2
+            exit 1
+          fi
+
+      # The two build-time packages, at the versions the lock file names. The
+      # client itself depends on nothing.
+      - name: Install the compiler
+        run: npm ci --ignore-scripts
+
+      - name: Compile
+        run: npm run build
+
+      # The sign-in loader, compiled, against a local server and a config
+      # directory written as `vf login` writes one.
+      - name: Test the sign-in loader
+        run: npm test
+
+      # A scoped name packs as `<scope>-<name>-<version>.tgz`:
+      # `@vergefold/sdk` is `vergefold-sdk-<version>.tgz`.
+      - name: Pack
+        run: npm pack
+
+      # The packed file, installed alone: a package that cannot be imported
+      # is never published, and npm never takes a version twice.
+      - name: Check the package installs and imports
+        run: |
+          set -euo pipefail
+          tarball="$PWD/$(node -p '`${require("./package.json").name.replace(/^@/, "").replace("/", "-")}-${require("./package.json").version}.tgz`')"
+          mkdir "$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP/check"
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund "$tarball" > /dev/null
+          node --input-type=module -e '
+            import { VergefoldClient, VergefoldError } from "@vergefold/sdk";
+            import { client as signedIn, LoginError } from "@vergefold/sdk/login";
+            const client = new VergefoldClient({ baseUrl: "https://example.invalid/api/v1", token: "t" });
+            if (typeof client.tables.list !== "function" || typeof VergefoldError !== "function") process.exit(1);
+            if (typeof signedIn !== "function" || typeof LoginError !== "function") process.exit(1);
+          '
+
+      - name: Keep the packed file for the publish
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: vergefold-sdk-*.tgz
+          if-no-files-found: error
+
+  # Its own job, so the identity npm trusts is never present while the
+  # package's build runs.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      # Trusted publishing needs npm 11.5.1 or later, which Node 24 carries.
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 26
+
+      - name: Fetch the packed file
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+
+      # Staged, never published outright: the version waits in npm's queue
+      # until a maintainer approves it with two-factor authentication, which
+      # this workflow's identity cannot do. `npm stage` needs npm 11.15.0.
+      - name: Stage on npm
+        run: |
+          set -euo pipefail
+          npm install --global npm@11.15.0
+          npm stage publish ./vergefold-sdk-*.tgz --access public

@@ -1,0 +1,13 @@
+export type { ActivityTablesRequest } from "./ActivityTablesRequest.js";
+export type { CreateSecurityLakeTableRequest } from "./CreateSecurityLakeTableRequest.js";
+export type { CreateTableRequest } from "./CreateTableRequest.js";
+export type { DeleteTablesRequest } from "./DeleteTablesRequest.js";
+export type { ExploreTableRequest } from "./ExploreTableRequest.js";
+export type { GetTablesRequest } from "./GetTablesRequest.js";
+export type { ListTablesRequest } from "./ListTablesRequest.js";
+export type { RenameColumnRequest } from "./RenameColumnRequest.js";
+export type { RulesTablesRequest } from "./RulesTablesRequest.js";
+export type { SchemaRefreshTablesRequest } from "./SchemaRefreshTablesRequest.js";
+export type { SecurityLakeTableListTablesRequest } from "./SecurityLakeTableListTablesRequest.js";
+export type { UpdateTableRequest } from "./UpdateTableRequest.js";
+export type { VersionsTablesRequest } from "./VersionsTablesRequest.js";

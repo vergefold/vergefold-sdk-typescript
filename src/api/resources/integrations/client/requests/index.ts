@@ -1,0 +1,11 @@
+export type { ActivityIntegrationsRequest } from "./ActivityIntegrationsRequest.js";
+export type { CompleteConnectRequest } from "./CompleteConnectRequest.js";
+export type { DeleteIntegrationsRequest } from "./DeleteIntegrationsRequest.js";
+export type { FederationTemplateRequest } from "./FederationTemplateRequest.js";
+export type { FederationVerificationRequest } from "./FederationVerificationRequest.js";
+export type { GetIntegrationsRequest } from "./GetIntegrationsRequest.js";
+export type { IamTemplateIntegrationsRequest } from "./IamTemplateIntegrationsRequest.js";
+export type { ListIntegrationsRequest } from "./ListIntegrationsRequest.js";
+export type { StartConnectRequest } from "./StartConnectRequest.js";
+export type { UpdateIntegrationsRequest } from "./UpdateIntegrationsRequest.js";
+export type { VerifyIntegrationsRequest } from "./VerifyIntegrationsRequest.js";
